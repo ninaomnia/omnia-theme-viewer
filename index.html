@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Omnia Theme Viewer</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; overflow: hidden; }
+
+    /* ── Layout ─────────────────────────────────────────────── */
+    .app    { display: flex; flex-direction: column; height: 100vh; }
+    .layout { display: flex; flex: 1; overflow: hidden; }
+    .main   { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+
+    /* ── Topbar ──────────────────────────────────────────────── */
+    .topbar {
+      height: 48px; display: flex; align-items: center; gap: 12px;
+      padding: 0 20px; background: #1a1b2e; border-bottom: 1px solid #2d2e4a;
+      flex-shrink: 0; z-index: 10;
+    }
+    .topbar__logo {
+      font-size: 14px; font-weight: 700; color: #fff;
+      background: #3C68FB; padding: 3px 10px; border-radius: 5px;
+    }
+    .topbar__name { font-size: 13px; color: rgba(255,255,255,0.6); }
+    .topbar__badge {
+      margin-left: auto; font-size: 11px; color: rgba(255,255,255,0.4);
+      background: rgba(255,255,255,0.06); padding: 3px 8px; border-radius: 4px;
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────────── */
+    .sidebar {
+      width: 220px; flex-shrink: 0; background: #1e1f35;
+      border-right: 1px solid #2d2e4a; overflow-y: auto; padding: 12px 0;
+    }
+    .sidebar__section {
+      padding: 16px 16px 4px;
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .1em; color: rgba(255,255,255,0.3);
+    }
+    .sidebar__item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 16px; cursor: pointer; user-select: none;
+      font-size: 13px; color: rgba(255,255,255,0.65);
+      transition: background .12s, color .12s;
+      border-left: 2px solid transparent;
+    }
+    .sidebar__item:hover { background: rgba(255,255,255,0.05); color: #fff; }
+    .sidebar__item--active {
+      color: #fff; background: rgba(60,104,251,0.15);
+      border-left-color: #3C68FB;
+    }
+    .sidebar__dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: currentColor; opacity: .5; flex-shrink: 0;
+    }
+    .sidebar__item--active .sidebar__dot { background: #3C68FB; opacity: 1; }
+    .sidebar__item--placeholder { opacity: .5; }
+    .sidebar__item--placeholder:hover { opacity: .75; }
+    .sidebar__soon {
+      margin-left: auto; font-size: 9px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; background: rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.5); padding: 2px 6px; border-radius: 3px;
+    }
+
+    /* ── Placeholder canvas ──────────────────────────────────── */
+    .placeholder-canvas {
+      display: flex; flex-direction: column; gap: 24px; width: 100%;
+    }
+    .ph-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .1em; color: rgba(0,0,0,0.3); margin-bottom: 10px;
+    }
+    .ph-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+    .ph-block {
+      border-radius: 6px; background: #f0f2f5;
+      border: 1.5px dashed #d0d4de;
+    }
+    .ph-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; color: rgba(0,0,0,0.35);
+      background: #f0f2f5; border: 1.5px dashed #d0d4de;
+      border-radius: 5px; padding: 5px 10px;
+    }
+
+    /* ── Preview ─────────────────────────────────────────────── */
+    .preview {
+      flex: 1; overflow-y: auto; background: #fff;
+      display: flex; flex-direction: column;
+    }
+    .preview__header {
+      padding: 24px 32px 0; display: flex; align-items: baseline; gap: 12px;
+    }
+    .preview__title { font-size: 18px; font-weight: 700; color: #1a1b2e; }
+    .preview__desc  { font-size: 13px; color: rgba(0,0,0,0.5); }
+    .preview__canvas {
+      margin: 20px 32px 32px;
+      padding: 8px 0; min-height: 160px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .preview__canvas--start {
+      align-items: flex-start; justify-content: flex-start;
+    }
+
+    /* ── Bottom Panel ────────────────────────────────────────── */
+    .panel {
+      height: 300px; flex-shrink: 0;
+      border-top: 1px solid #e2e4ea; background: #fff;
+      display: flex; flex-direction: column;
+    }
+    .panel__tabs {
+      display: flex; border-bottom: 1px solid #e2e4ea; flex-shrink: 0;
+    }
+    .panel__tab {
+      padding: 10px 18px; font-size: 12px; font-weight: 600;
+      color: rgba(0,0,0,0.45); background: none; border: none;
+      border-bottom: 2px solid transparent; cursor: pointer;
+      transition: color .12s; letter-spacing: .01em;
+      margin-bottom: -1px;
+    }
+    .panel__tab:hover { color: #1a1b2e; }
+    .panel__tab--active { color: #3C68FB; border-bottom-color: #3C68FB; }
+    .panel__content { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+    /* ── Controls ────────────────────────────────────────────── */
+    .controls { display: flex; flex-direction: column; gap: 20px; }
+    .ctrl-group { display: flex; flex-direction: column; gap: 8px; }
+    .ctrl-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; color: rgba(0,0,0,0.45);
+    }
+    .ctrl-options { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ctrl-btn {
+      padding: 5px 12px; font-size: 12px; font-weight: 500;
+      border: 1px solid #e2e4ea; border-radius: 5px; background: #f6f7f9;
+      color: rgba(0,0,0,0.6); cursor: pointer; transition: all .12s;
+    }
+    .ctrl-btn:hover { border-color: #3C68FB; color: #3C68FB; }
+    .ctrl-btn--active {
+      background: #3C68FB; border-color: #3C68FB; color: #fff; font-weight: 600;
+    }
+    .ctrl-empty {
+      font-size: 13px; color: rgba(0,0,0,0.4); font-style: italic;
+    }
+
+    /* ── Code block ──────────────────────────────────────────── */
+    .code-wrap { display: flex; flex-direction: column; gap: 0; }
+    .code-lang-tabs {
+      display: flex; gap: 0; border-bottom: 1px solid #2d2e4a;
+    }
+    .code-lang-btn {
+      padding: 6px 14px; font-size: 11px; font-weight: 600;
+      background: none; border: none; color: rgba(255,255,255,0.4);
+      cursor: pointer; letter-spacing: .04em; text-transform: uppercase;
+      border-bottom: 2px solid transparent; margin-bottom: -1px;
+    }
+    .code-lang-btn--active { color: #a5d6ff; border-bottom-color: #a5d6ff; }
+    .code-block {
+      background: #1a1b2e; border-radius: 8px; overflow: hidden;
+    }
+    .code-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 14px; background: #14152a; border-bottom: 1px solid #2d2e4a;
+    }
+    .code-header__lang {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: .08em; color: rgba(255,255,255,0.35);
+    }
+    .copy-btn {
+      font-size: 11px; font-weight: 600; padding: 3px 10px;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12);
+      color: rgba(255,255,255,0.5); border-radius: 4px; cursor: pointer;
+      transition: all .12s;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,0.14); color: rgba(255,255,255,0.8); }
+    .copy-btn--copied { color: #6ee7b7; border-color: #6ee7b7; }
+    pre {
+      margin: 0; padding: 16px 18px; overflow-x: auto;
+      font-family: 'Fira Code', 'Cascadia Code', 'Courier New', monospace;
+      font-size: 12.5px; line-height: 1.7; color: #c9d1d9;
+    }
+
+    /* ── Token table ─────────────────────────────────────────── */
+    .tokens-table {
+      width: 100%; border-collapse: collapse; font-size: 12.5px;
+    }
+    .tokens-table th {
+      text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; color: rgba(0,0,0,0.4); padding: 0 12px 10px 0;
+      border-bottom: 1px solid #e2e4ea; white-space: nowrap;
+    }
+    .tokens-table td {
+      padding: 9px 12px 9px 0; border-bottom: 1px solid #f0f2f5;
+      vertical-align: middle;
+    }
+    .tokens-table tr:last-child td { border-bottom: none; }
+    .tok-name { font-family: 'Fira Code', 'Courier New', monospace; font-size: 12px; color: #3C68FB; }
+    .tok-alias { font-family: 'Fira Code', 'Courier New', monospace; font-size: 11px; color: rgba(0,0,0,0.45); }
+    .tok-val  { font-family: 'Fira Code', 'Courier New', monospace; font-size: 12px; }
+    .tok-cssvar { font-family: 'Fira Code', 'Courier New', monospace; font-size: 11px; color: #008060; }
+    .tok-usage { font-size: 12px; color: rgba(0,0,0,0.55); }
+    .tok-swatch {
+      display: inline-block; width: 14px; height: 14px; border-radius: 3px;
+      vertical-align: middle; margin-right: 6px; border: 1px solid rgba(0,0,0,0.1);
+      flex-shrink: 0;
+    }
+
+    /* ── Color story ─────────────────────────────────────────── */
+    .color-grid  { display: flex; flex-direction: column; gap: 28px; width: 100%; }
+    .cg-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .1em; color: rgba(0,0,0,0.4); margin-bottom: 10px;
+    }
+    .cg-swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+    .swatch { width: 130px; }
+    .swatch__color { height: 56px; border-radius: 7px; margin-bottom: 7px; }
+    .swatch__color--bordered { border: 1px solid #e2e4ea; }
+    .swatch__name { font-size: 11px; font-weight: 500; margin-bottom: 2px; color: #1a1b2e; word-break: break-all; }
+    .swatch__hex  { font-size: 10.5px; color: rgba(0,0,0,0.45); font-family: 'Courier New', monospace; }
+
+    /* ── Spacing story ───────────────────────────────────────── */
+    .spacing-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+    .spacing-row  { display: flex; align-items: center; gap: 14px; }
+    .spacing-row__name  { font-size: 12px; font-weight: 500; width: 100px; flex-shrink: 0; }
+    .spacing-row__val   { font-size: 11px; color: rgba(0,0,0,0.45); font-family: 'Courier New', monospace; width: 32px; }
+    .spacing-row__bar   { height: 10px; background: #3C68FB; opacity: .35; border-radius: 5px; min-width: 4px; }
+
+    /* ── Radius story ────────────────────────────────────────── */
+    .radius-list { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end; }
+    .radius-item { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .radius-item__box  { width: 52px; height: 52px; background: rgba(60,104,251,0.1); border: 2px solid #3C68FB; }
+    .radius-item__name { font-size: 11px; font-weight: 500; }
+    .radius-item__val  { font-size: 11px; color: rgba(0,0,0,0.45); font-family: 'Courier New', monospace; }
+
+    /* ── Button preview ──────────────────────────────────────── */
+    .btn-preview { display: flex; align-items: center; justify-content: center; }
+    .ds-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      gap: 7px; border: none; border-radius: 8px; font-family: inherit;
+      font-weight: 600; letter-spacing: .01em; cursor: pointer;
+      transition: background .15s, box-shadow .15s;
+    }
+    .ds-btn--primary         { background: #3C68FB; color: #fff; }
+    .ds-btn--primary:hover   { background: #004CF7; }
+    .ds-btn--hovered         { background: #004CF7 !important; }
+    .ds-btn--focused         { background: #3C68FB !important; outline: none; box-shadow: 0 0 0 3px rgba(60,104,251,.28); }
+    .ds-btn:disabled         { background: rgba(26,26,28,.12) !important; color: rgba(26,26,28,.38); cursor: not-allowed; }
+    .ds-spinner {
+      display: inline-block; width: 12px; height: 12px; flex-shrink: 0;
+      border: 2px solid rgba(26,26,28,.2); border-top-color: rgba(26,26,28,.45);
+      border-radius: 50%; animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Audit view ──────────────────────────────────────────────── */
+    .audit-wrap { display: flex; flex-direction: column; gap: 32px; width: 100%; }
+    .audit-group-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .1em; color: rgba(0,0,0,0.4); margin-bottom: 10px;
+    }
+    .audit-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .audit-table th {
+      text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .06em; color: rgba(0,0,0,0.4); padding: 0 12px 10px 0;
+      border-bottom: 1px solid #e2e4ea; white-space: nowrap;
+    }
+    .audit-table td { padding: 9px 12px 9px 0; border-bottom: 1px solid #f0f2f5; vertical-align: middle; }
+    .audit-table tr:last-child td { border-bottom: none; }
+    .audit-table tr.status-mismatch      { background: rgba(185,28,28,0.03); }
+    .audit-table tr.status-codebase-only { background: rgba(215,119,6,0.03); }
+    .audit-table tr.status-figma-only    { background: rgba(60,104,251,0.02); }
+
+    .audit-swatch {
+      display: inline-block; width: 20px; height: 20px; border-radius: 4px;
+      border: 1px solid rgba(0,0,0,0.1); vertical-align: middle; flex-shrink: 0;
+    }
+    .audit-token-name  { font-family: 'Fira Code','Courier New',monospace; font-size: 12px; color: #1a1b2e; }
+    .audit-codebase-name { font-family: 'Fira Code','Courier New',monospace; font-size: 11px; color: rgba(0,0,0,0.45); }
+    .audit-hex { font-family: 'Fira Code','Courier New',monospace; font-size: 11px; }
+    .audit-var { font-family: 'Fira Code','Courier New',monospace; font-size: 11px; color: #008060; }
+    .audit-note { font-size: 11px; color: rgba(185,28,28,0.75); font-style: italic; margin-top: 3px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+      padding: 2px 7px; border-radius: 4px; white-space: nowrap;
+    }
+    .badge--match         { background: rgba(0,128,96,0.10);  color: #007052; }
+    .badge--figma-only    { background: rgba(60,104,251,0.10); color: #3c68fb; }
+    .badge--codebase-only { background: rgba(215,119,6,0.12); color: #b45309; }
+    .badge--mismatch      { background: rgba(185,28,28,0.10); color: #b91c1c; }
+
+    .audit-summary {
+      display: flex; gap: 24px; flex-wrap: wrap;
+      padding: 16px 20px; background: #f6f7f9;
+      border: 1px solid #e2e4ea; border-radius: 10px; margin-bottom: 8px;
+    }
+    .audit-summary__stat { display: flex; flex-direction: column; gap: 2px; }
+    .audit-summary__num  { font-size: 26px; font-weight: 700; line-height: 1; }
+    .audit-summary__label { font-size: 11px; color: rgba(0,0,0,0.5); }
+    .audit-summary__num--match    { color: #008060; }
+    .audit-summary__num--figma    { color: #3c68fb; }
+    .audit-summary__num--codebase { color: #b45309; }
+    .audit-summary__num--mismatch { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useCallback } = React;
+
+    /* ═══════════════════════════════════════════════════════════
+       DATA — sourced from Figma: Design System — Test
+    ═══════════════════════════════════════════════════════════ */
+
+    const COLOR_GROUPS = [
+      { label: 'Primary', tokens: [
+        { name: 'color/primary/main',           hex: '#3C68FB',               usage: 'Button text, icon color, active border, focus outline' },
+        { name: 'color/primary/dark',           hex: '#004CF7',               usage: 'Text color (links, inputs), button background' },
+        { name: 'color/primary/light',          hex: '#6A85FC',               usage: 'Progress bar background' },
+        { name: 'color/primary/hover',          hex: 'rgba(60,104,251,0.04)', usage: 'DataGrid row hover background',            bordered: true },
+        { name: 'color/primary/selected',       hex: 'rgba(60,104,251,0.08)', usage: 'DataGrid row selected background',         bordered: true },
+        { name: 'color/primary/outlinedBorder', hex: 'rgba(60,104,251,0.5)',  usage: 'Outlined button border' },
+      ]},
+      { label: 'Secondary', tokens: [
+        { name: 'color/secondary/main',  hex: '#565E82', usage: 'Label text, toolbar button color, icon color' },
+        { name: 'color/secondary/dark',  hex: '#3C4470', usage: 'Default status color (fallback)' },
+        { name: 'color/secondary/light', hex: '#727996', usage: 'Background for read-only / locked fields' },
+      ]},
+      { label: 'Error', tokens: [
+        { name: 'color/error/main',         hex: '#B91C1C',              usage: 'Error text, error border' },
+        { name: 'color/error/main-opacity', hex: 'rgba(185,28,28,0.08)', usage: 'Light error chip / row background', bordered: true },
+      ]},
+      { label: 'Warning', tokens: [
+        { name: 'color/warning/main',    hex: '#D97706', usage: 'Warning text, border, badge background' },
+        { name: 'color/warning/dark',    hex: '#B45309', usage: 'Reject icon color' },
+        { name: 'color/warning/content', hex: '#FFF4E5', usage: 'Light warning section background (e.g. DatagridInput)', bordered: true },
+      ]},
+      { label: 'Success', tokens: [
+        { name: 'color/success/main',     hex: '#008060',              usage: 'Approved/passed text, stepper, chip background' },
+        { name: 'color/success/approved', hex: 'rgba(0,128,96,0.08)', usage: 'Approved row background', bordered: true },
+      ]},
+      { label: 'Info', tokens: [
+        { name: 'color/info/main',  hex: '#0288D1', usage: 'Theme definition only — not used directly in components' },
+        { name: 'color/info/dark',  hex: '#01579B', usage: 'Theme definition only' },
+        { name: 'color/info/light', hex: '#03A9F4', usage: 'Theme definition only' },
+      ]},
+      { label: 'Text', tokens: [
+        { name: 'color/text/primary',   hex: '#1A1A1C',             usage: 'Main body text, headings' },
+        { name: 'color/text/secondary', hex: 'rgba(0,0,0,0.60)',    usage: 'Secondary labels, captions, helper text' },
+        { name: 'color/text/disabled',  hex: 'rgba(26,26,28,0.38)', usage: 'Disabled text' },
+      ]},
+      { label: 'Background', tokens: [
+        { name: 'color/background/default',     hex: '#F8F8F8',               usage: 'Page background',                              bordered: true },
+        { name: 'color/background/paper',       hex: '#FFFFFF',               usage: 'Card, modal, panel background',                bordered: true },
+        { name: 'color/background/panel',       hex: '#E8EDFF',               usage: 'FilingExceptions panel, FilingDataView panel' },
+        { name: 'color/background/gray',        hex: '#EEEEEE',               usage: 'Placeholder area, unsupported section' },
+        { name: 'color/background/rowHover',    hex: 'rgba(60,104,251,0.04)', usage: 'DataGrid row hover',                           bordered: true },
+        { name: 'color/background/rowSelected', hex: 'rgba(60,104,251,0.08)', usage: 'DataGrid row selected, Tab selected background', bordered: true },
+      ]},
+      { label: 'Action', tokens: [
+        { name: 'color/action/active',             hex: 'rgba(0,0,0,0.50)', usage: 'Active icon overlay' },
+        { name: 'color/action/hover',              hex: 'rgba(0,0,0,0.04)', usage: 'Hover overlay',              bordered: true },
+        { name: 'color/action/selected',           hex: 'rgba(0,0,0,0.08)', usage: 'Selected state overlay',     bordered: true },
+        { name: 'color/action/disabled',           hex: 'rgba(0,0,0,0.38)', usage: 'Disabled icon / text' },
+        { name: 'color/action/disabledBackground', hex: 'rgba(0,0,0,0.12)', usage: 'Disabled button background' },
+        { name: 'color/action/divider',            hex: 'rgba(0,0,0,0.12)', usage: 'Divider lines, column separators' },
+      ]},
+      { label: 'Filing Status', tokens: [
+        { name: 'color/status/approved',  hex: '#0057B2',              usage: 'Approved — status badge background + color mapping' },
+        { name: 'color/status/inReview',  hex: '#8C9EFF',              usage: 'In Review — status badge background + color mapping' },
+        { name: 'color/status/rejected',  hex: '#CC8D27',              usage: 'Rejected — status badge background + color mapping' },
+        { name: 'color/status/preparing', hex: 'rgba(86,94,130,0.30)', usage: 'Preparing — status badge background + color mapping', bordered: true },
+      ]},
+      { label: 'Special', tokens: [
+        { name: 'color/special/badge',  hex: '#44B700', usage: 'Online presence badge (user avatar)' },
+        { name: 'color/special/avatar', hex: '#00796B', usage: 'Avatar default background color' },
+      ]},
+    ];
+
+    const SPACING_TOKENS = [
+      { name: 'spacing/xs',  value: 4  },
+      { name: 'spacing/sm',  value: 8  },
+      { name: 'spacing/md',  value: 16 },
+      { name: 'spacing/lg',  value: 24 },
+      { name: 'spacing/xl',  value: 32 },
+      { name: 'spacing/2xl', value: 48 },
+    ];
+
+    const RADIUS_TOKENS = [
+      { name: 'radius/none', value: 0    },
+      { name: 'radius/sm',   value: 4    },
+      { name: 'radius/md',   value: 8    },
+      { name: 'radius/lg',   value: 16   },
+      { name: 'radius/full', value: 9999 },
+    ];
+
+    const BTN_SIZES = {
+      Small:  { paddingY: 6,  paddingX: 14, fontSize: 13 },
+      Medium: { paddingY: 8,  paddingX: 18, fontSize: 14 },
+      Large:  { paddingY: 11, paddingX: 22, fontSize: 16 },
+    };
+
+    /* ═══════════════════════════════════════════════════════════
+       HELPERS
+    ═══════════════════════════════════════════════════════════ */
+
+    function cssVar(tokenName) {
+      return 'var(--' + tokenName.replace(/\//g, '-') + ')';
+    }
+
+    function tokenToVar(tokenName) {
+      return '--' + tokenName.replace(/\//g, '-');
+    }
+
+    function getButtonTokens(size, state) {
+      const { paddingY, paddingX, fontSize } = BTN_SIZES[size];
+      const isDisabled = state === 'Disabled' || state === 'Loading';
+
+      const shared = [
+        { name: 'radius/md', alias: '—', hex: '8px', cssVar: cssVar('radius/md'), usage: 'border-radius' },
+      ];
+
+      if (isDisabled) return [
+        { name: 'overlay/black-12', alias: '—', hex: 'rgba(0,0,0,0.12)', cssVar: '—', usage: 'background-color' },
+        { name: 'overlay/black-38', alias: '—', hex: 'rgba(0,0,0,0.38)', cssVar: '—', usage: 'color (text)' },
+        ...shared,
+      ];
+
+      const base = [
+        { name: 'color/primary/main', alias: 'blue/main',     hex: '#3C68FB', cssVar: cssVar('color/primary/main'), usage: 'background-color' },
+        { name: 'color/primary/on',   alias: 'neutral/white', hex: '#FFFFFF', cssVar: cssVar('color/primary/on'),   usage: 'color (text)' },
+        ...shared,
+      ];
+
+      if (state === 'Hovered') return [
+        { name: 'color/primary/dark', alias: 'blue/dark', hex: '#004CF7', cssVar: cssVar('color/primary/dark'), usage: 'background-color (hover)' },
+        { name: 'color/primary/on',   alias: 'neutral/white', hex: '#FFFFFF', cssVar: cssVar('color/primary/on'), usage: 'color (text)' },
+        ...shared,
+      ];
+
+      if (state === 'Focused') return [
+        ...base,
+        { name: 'color/primary/overlay-30', alias: 'primary/opacity-30', hex: 'rgba(60,104,251,0.30)', cssVar: cssVar('color/primary/overlay-30'), usage: 'box-shadow (focus ring)' },
+      ];
+
+      return base;
+    }
+
+    function getButtonJsx(size, state) {
+      const isDisabled = state === 'Disabled' || state === 'Loading';
+      const lines = [
+        "import Button from '@mui/material/Button';",
+        state === 'Loading' ? "import CircularProgress from '@mui/material/CircularProgress';" : null,
+        '',
+        '<Button',
+        '  variant="contained"',
+        '  size="' + size.toLowerCase() + '"',
+        isDisabled ? '  disabled' : null,
+        '>',
+        state === 'Loading' ? '  <CircularProgress size={14} sx={{ mr: 1 }} />' : null,
+        '  Button',
+        '</Button>',
+      ];
+      return lines.filter(l => l !== null).join('\n');
+    }
+
+    function getButtonScss(size, state) {
+      const { paddingY, paddingX, fontSize } = BTN_SIZES[size];
+      const isDisabled = state === 'Disabled' || state === 'Loading';
+      return [
+        '.btn-primary {',
+        isDisabled
+          ? '  background-color: rgba(0, 0, 0, 0.12);       /* overlay/black-12 */'
+          : '  background-color: var(--color-primary-main); /* #3C68FB */',
+        isDisabled
+          ? '  color: rgba(0, 0, 0, 0.38);                  /* overlay/black-38 */'
+          : '  color: var(--color-primary-on);              /* #FFFFFF */',
+        '  border-radius: var(--radius-md);               /* 8px */',
+        '  padding: ' + paddingY + 'px ' + paddingX + 'px;',
+        '  font-size: ' + fontSize + 'px;',
+        '  font-weight: 600;',
+        '  border: none;',
+        '  cursor: ' + (isDisabled ? 'not-allowed;' : 'pointer;'),
+        '',
+        '  &:hover:not(:disabled) {',
+        '    background-color: var(--color-primary-dark);  /* #004CF7 */',
+        '  }',
+        '',
+        '  &:focus-visible {',
+        '    outline: none;',
+        '    box-shadow: 0 0 0 3px var(--color-primary-overlay-30);',
+        '  }',
+        '}',
+      ].join('\n');
+    }
+
+    const COLOR_JSX = [
+      "const theme = createTheme({",
+      "  palette: {",
+      "    primary: {",
+      "      main:  '#3C68FB',  // color/primary/main",
+      "      dark:  '#004CF7',  // color/primary/dark",
+      "      light: '#6A85FC',  // color/primary/light",
+      "    },",
+      "    secondary: {",
+      "      main:  '#565E82',  // color/secondary/main",
+      "      dark:  '#3C4470',  // color/secondary/dark",
+      "      light: '#727996',  // color/secondary/light",
+      "    },",
+      "    error:   { main: '#B91C1C' },  // color/error/main",
+      "    warning: {",
+      "      main: '#D97706',   // color/warning/main",
+      "      dark: '#B45309',   // color/warning/dark",
+      "    },",
+      "    success: { main: '#008060' },  // color/success/main",
+      "    info: {",
+      "      main:  '#0288D1',  // color/info/main",
+      "      dark:  '#01579B',  // color/info/dark",
+      "      light: '#03A9F4',  // color/info/light",
+      "    },",
+      "    text: {",
+      "      primary:   '#1A1A1C',             // color/text/primary",
+      "      secondary: 'rgba(0,0,0,0.60)',    // color/text/secondary",
+      "      disabled:  'rgba(26,26,28,0.38)', // color/text/disabled",
+      "    },",
+      "    background: {",
+      "      default: '#F8F8F8',  // color/background/default",
+      "      paper:   '#FFFFFF',  // color/background/paper",
+      "    },",
+      "    action: {",
+      "      active:            'rgba(0,0,0,0.50)',  // color/action/active",
+      "      hover:             'rgba(0,0,0,0.04)',  // color/action/hover",
+      "      selected:          'rgba(0,0,0,0.08)',  // color/action/selected",
+      "      disabled:          'rgba(0,0,0,0.38)',  // color/action/disabled",
+      "      disabledBackground:'rgba(0,0,0,0.12)',  // color/action/disabledBackground",
+      "    },",
+      "  },",
+      "});",
+    ].join('\n');
+
+    const COLOR_SCSS = [
+      ":root {",
+      "  /* Primary */",
+      "  --color-primary-main:           #3C68FB;",
+      "  --color-primary-dark:           #004CF7;",
+      "  --color-primary-light:          #6A85FC;",
+      "  --color-primary-hover:          rgba(60, 104, 251, 0.04);",
+      "  --color-primary-selected:       rgba(60, 104, 251, 0.08);",
+      "  --color-primary-outlinedBorder: rgba(60, 104, 251, 0.5);",
+      "",
+      "  /* Secondary */",
+      "  --color-secondary-main:         #565E82;",
+      "  --color-secondary-dark:         #3C4470;",
+      "  --color-secondary-light:        #727996;",
+      "",
+      "  /* Semantic */",
+      "  --color-error-main:             #B91C1C;",
+      "  --color-warning-main:           #D97706;",
+      "  --color-warning-dark:           #B45309;",
+      "  --color-warning-content:        #FFF4E5;",
+      "  --color-success-main:           #008060;",
+      "",
+      "  /* Text */",
+      "  --color-text-primary:           #1A1A1C;",
+      "  --color-text-secondary:         rgba(0, 0, 0, 0.60);",
+      "  --color-text-disabled:          rgba(26, 26, 28, 0.38);",
+      "",
+      "  /* Background */",
+      "  --color-background-default:     #F8F8F8;",
+      "  --color-background-paper:       #FFFFFF;",
+      "  --color-background-panel:       #E8EDFF;",
+      "  --color-background-gray:        #EEEEEE;",
+      "",
+      "  /* Filing Status */",
+      "  --color-status-approved:        #0057B2;",
+      "  --color-status-inReview:        #8C9EFF;",
+      "  --color-status-rejected:        #CC8D27;",
+      "  --color-status-preparing:       rgba(86, 94, 130, 0.30);",
+      "",
+      "  /* Special */",
+      "  --color-special-badge:          #44B700;",
+      "  --color-special-avatar:         #00796B;",
+      "}",
+    ].join('\n');
+
+    const SPACING_JSX = [
+      "// MUI spacing maps to our scale:",
+      "// theme.spacing(n) where n corresponds to:",
+      "//   0 → 0px        radius/none",
+      "//   1 → 4px        spacing/xs",
+      "//   2 → 8px        spacing/sm",
+      "//   3 → 16px       spacing/md",
+      "//   4 → 24px       spacing/lg",
+      "//   5 → 32px       spacing/xl",
+      "//   6 → 48px       spacing/2xl",
+      "",
+      "const theme = createTheme({",
+      "  spacing: (factor) => [",
+      "    '0px', '4px', '8px', '16px',",
+      "    '24px', '32px', '48px'",
+      "  ][factor] ?? factor * 8 + 'px',",
+      "",
+      "  shape: {",
+      "    borderRadius: 8,  // radius/md — base radius",
+      "  },",
+      "});",
+    ].join('\n');
+
+    const SPACING_SCSS = [
+      "// Spacing tokens → CSS variables",
+      ":root {",
+      "  --spacing-xs:  4px;",
+      "  --spacing-sm:  8px;",
+      "  --spacing-md:  16px;",
+      "  --spacing-lg:  24px;",
+      "  --spacing-xl:  32px;",
+      "  --spacing-2xl: 48px;",
+      "",
+      "  --radius-none: 0px;",
+      "  --radius-sm:   4px;",
+      "  --radius-md:   8px;",
+      "  --radius-lg:   16px;",
+      "  --radius-full: 9999px;",
+      "}",
+      "",
+      "// Usage:",
+      ".card {",
+      "  padding:       var(--spacing-md);   /* 16px */",
+      "  gap:           var(--spacing-sm);   /*  8px */",
+      "  border-radius: var(--radius-md);    /*  8px */",
+      "}",
+    ].join('\n');
+
+    /* ═══════════════════════════════════════════════════════════
+       AUDIT DATA
+    ═══════════════════════════════════════════════════════════ */
+
+    // status: 'match' | 'figma-only' | 'codebase-only' | 'mismatch'
+    const AUDIT_GROUPS = [
+      { label: 'Primary', tokens: [
+        { name: 'color/primary/main',           figmaVar: '--color-primary-main',           hex: '#3c68fb',               status: 'match',         codebaseName: 'primary.main',                       usage: 'Button text, icon color, active border, focus outline' },
+        { name: 'color/primary/dark',           figmaVar: '--color-primary-dark',           hex: '#004cf7',               status: 'match',         codebaseName: 'primary.dark',                       usage: 'Text color (links, inputs), button background' },
+        { name: 'color/primary/light',          figmaVar: '--color-primary-light',          hex: '#6a85fc',               status: 'match',         codebaseName: 'primary.light',                      usage: 'Progress bar background' },
+        { name: 'color/primary/on',             figmaVar: '--color-primary-on',             hex: '#ffffff',               status: 'figma-only',    codebaseName: null,                                 usage: 'Text / icon on primary background', bordered: true },
+        { name: 'color/primary/overlay-12',     figmaVar: '--color-primary-overlay-12',     hex: 'rgba(60,104,251,0.12)', status: 'figma-only',    codebaseName: null,                                 usage: '—', bordered: true },
+        { name: 'color/primary/overlay-30',     figmaVar: '--color-primary-overlay-30',     hex: 'rgba(60,104,251,0.30)', status: 'figma-only',    codebaseName: null,                                 usage: '—', bordered: true },
+        { name: 'color/primary/overlay-50',     figmaVar: '--color-primary-overlay-50',     hex: 'rgba(60,104,251,0.50)', status: 'mismatch',      codebaseName: 'primary.outlinedBorder',             usage: 'Outlined button border', note: 'Codebase uses name "outlinedBorder" — same value as overlay-50', bordered: true },
+        { name: 'color/primary/hover',          figmaVar: null,                             hex: 'rgba(60,104,251,0.04)', status: 'codebase-only', codebaseName: 'primary.hover',                      usage: 'DataGrid row hover background', bordered: true },
+        { name: 'color/primary/selected',       figmaVar: null,                             hex: 'rgba(60,104,251,0.08)', status: 'codebase-only', codebaseName: 'primary.selected',                   usage: 'DataGrid row selected background', bordered: true },
+      ]},
+      { label: 'Secondary', tokens: [
+        { name: 'color/secondary/main',         figmaVar: null, hex: '#565e82', status: 'codebase-only', codebaseName: 'secondary.main',  usage: 'Label text, toolbar button color, icon color' },
+        { name: 'color/secondary/dark',         figmaVar: null, hex: '#3c4470', status: 'codebase-only', codebaseName: 'secondary.dark',  usage: 'Default status color (fallback)' },
+        { name: 'color/secondary/light',        figmaVar: null, hex: '#727996', status: 'codebase-only', codebaseName: 'secondary.light', usage: 'Background for read-only / locked fields' },
+      ]},
+      { label: 'Error', tokens: [
+        { name: 'color/error/main',             figmaVar: '--color-error-main',  hex: '#b91c1c',              status: 'match',         codebaseName: 'error.main',         usage: 'Error text, error border' },
+        { name: 'color/error/dark',             figmaVar: '--color-error-dark',  hex: '#7f1d1d',              status: 'figma-only',    codebaseName: null,                 usage: '—' },
+        { name: 'color/error/light',            figmaVar: '--color-error-light', hex: '#f87171',              status: 'figma-only',    codebaseName: null,                 usage: '—' },
+        { name: 'color/error/on',               figmaVar: '--color-error-on',    hex: '#ffffff',              status: 'figma-only',    codebaseName: null,                 usage: 'Text / icon on error background', bordered: true },
+        { name: 'color/error/main-opacity',     figmaVar: null,                  hex: 'rgba(185,28,28,0.08)', status: 'codebase-only', codebaseName: 'error.main opacity', usage: 'Light error chip / row background', bordered: true },
+      ]},
+      { label: 'Warning', tokens: [
+        { name: 'color/warning/main',           figmaVar: '--color-warning-main',  hex: '#d97706', status: 'match',         codebaseName: 'warning.main',    usage: 'Warning text, border, badge background' },
+        { name: 'color/warning/dark',           figmaVar: '--color-warning-dark',  hex: '#b45309', status: 'match',         codebaseName: 'warning.dark',    usage: 'Reject icon color' },
+        { name: 'color/warning/light',          figmaVar: '--color-warning-light', hex: '#ff9800', status: 'figma-only',    codebaseName: null,              usage: '—' },
+        { name: 'color/warning/on',             figmaVar: '--color-warning-on',    hex: '#ffffff', status: 'figma-only',    codebaseName: null,              usage: 'Text / icon on warning background', bordered: true },
+        { name: 'color/warning/content',        figmaVar: null,                    hex: '#fff4e5', status: 'codebase-only', codebaseName: 'warning.content', usage: 'Light warning section background', bordered: true },
+      ]},
+      { label: 'Success', tokens: [
+        { name: 'color/success/main',           figmaVar: '--color-success-main',  hex: '#008060',             status: 'match',         codebaseName: 'success.main',     usage: 'Approved/passed text, stepper, chip background' },
+        { name: 'color/success/dark',           figmaVar: '--color-success-dark',  hex: '#007052',             status: 'figma-only',    codebaseName: null,               usage: '—' },
+        { name: 'color/success/light',          figmaVar: '--color-success-light', hex: '#079e7b',             status: 'figma-only',    codebaseName: null,               usage: '—' },
+        { name: 'color/success/on',             figmaVar: '--color-success-on',    hex: '#ffffff',             status: 'figma-only',    codebaseName: null,               usage: 'Text / icon on success background', bordered: true },
+        { name: 'color/success/approved',       figmaVar: null,                    hex: 'rgba(0,128,96,0.08)', status: 'codebase-only', codebaseName: 'success.approved', usage: 'Approved row background', bordered: true },
+      ]},
+      { label: 'Info', tokens: [
+        { name: 'color/info/main',              figmaVar: null, hex: '#0288d1', status: 'codebase-only', codebaseName: 'info.main',  usage: 'Theme definition only — not used directly in components' },
+        { name: 'color/info/dark',              figmaVar: null, hex: '#01579b', status: 'codebase-only', codebaseName: 'info.dark',  usage: 'Theme definition only' },
+        { name: 'color/info/light',             figmaVar: null, hex: '#03a9f4', status: 'codebase-only', codebaseName: 'info.light', usage: 'Theme definition only' },
+      ]},
+      { label: 'Text', tokens: [
+        { name: 'color/text/primary',           figmaVar: '--color-text-primary',   hex: '#1a1a1c',          status: 'match',    codebaseName: 'text.primary',   usage: 'Main body text, headings' },
+        { name: 'color/text/secondary',         figmaVar: '--color-text-secondary', hex: 'rgba(0,0,0,0.60)', status: 'match',    codebaseName: 'text.secondary', usage: 'Secondary labels, captions, helper text' },
+        { name: 'color/text/disabled',          figmaVar: '--color-text-disabled',  hex: 'rgba(0,0,0,0.38)', status: 'mismatch', codebaseName: 'text.disabled',  usage: 'Disabled text', note: 'Codebase uses rgba(26,26,28,0.38) — slightly warm tint; Figma uses pure rgba(0,0,0,0.38)' },
+      ]},
+      { label: 'Background', tokens: [
+        { name: 'color/background/default',     figmaVar: '--color-background-default', hex: '#ffffff', status: 'mismatch',      codebaseName: 'background.paper',   usage: 'Card, modal, panel background', note: 'Naming inverted vs MUI convention: codebase calls #ffffff "paper" and #f8f8f8 "default"', bordered: true },
+        { name: 'color/background/surface',     figmaVar: '--color-background-surface', hex: '#f8f8f8', status: 'mismatch',      codebaseName: 'background.default', usage: 'Page background', note: 'Naming inverted vs MUI convention: codebase calls #f8f8f8 "default" and #ffffff "paper"', bordered: true },
+        { name: 'color/background/panel',       figmaVar: null,                         hex: '#e8edff', status: 'codebase-only', codebaseName: 'panelBackgroundColor',  usage: 'FilingExceptions panel, FilingDataView panel' },
+        { name: 'color/background/gray',        figmaVar: null,                         hex: '#eeeeee', status: 'codebase-only', codebaseName: 'grayBackgroundColor',   usage: 'Placeholder area, unsupported section', bordered: true },
+        { name: 'color/background/rowHover',    figmaVar: null,                         hex: 'rgba(60,104,251,0.04)', status: 'codebase-only', codebaseName: 'rowHoverColor',    usage: 'DataGrid row hover', bordered: true },
+        { name: 'color/background/rowSelected', figmaVar: null,                         hex: 'rgba(60,104,251,0.08)', status: 'codebase-only', codebaseName: 'rowSelectedColor', usage: 'DataGrid row selected, Tab selected background', bordered: true },
+      ]},
+      { label: 'Action', tokens: [
+        { name: 'color/action/hover',           figmaVar: '--color-action-hover',    hex: 'rgba(0,0,0,0.04)', status: 'match',         codebaseName: 'action.hover',    usage: 'Hover overlay', bordered: true },
+        { name: 'color/action/focus',           figmaVar: '--color-action-focus',    hex: 'rgba(0,0,0,0.12)', status: 'mismatch',      codebaseName: 'action.disabledBackground / action.divider', usage: 'Focus ring, disabled bg, dividers', note: 'Figma has one "focus" token; codebase splits the same value into disabledBackground + divider', bordered: true },
+        { name: 'color/action/active',          figmaVar: '--color-action-active',   hex: 'rgba(0,0,0,0.50)', status: 'match',         codebaseName: 'action.active',   usage: 'Active icon overlay' },
+        { name: 'color/action/disabled',        figmaVar: '--color-action-disabled', hex: 'rgba(0,0,0,0.38)', status: 'match',         codebaseName: 'action.disabled', usage: 'Disabled icon / text' },
+        { name: 'color/action/selected',        figmaVar: null,                      hex: 'rgba(0,0,0,0.08)', status: 'codebase-only', codebaseName: 'action.selected', usage: 'Selected state overlay', bordered: true },
+      ]},
+      { label: 'Filing Status', tokens: [
+        { name: 'color/status/approved',        figmaVar: null, hex: '#0057b2',              status: 'codebase-only', codebaseName: 'approvedColor',  usage: 'Approved — status badge background + color mapping' },
+        { name: 'color/status/inReview',        figmaVar: null, hex: '#8c9eff',              status: 'codebase-only', codebaseName: 'inReviewColor',  usage: 'In Review — status badge background + color mapping' },
+        { name: 'color/status/rejected',        figmaVar: null, hex: '#cc8d27',              status: 'codebase-only', codebaseName: 'rejectedColor',  usage: 'Rejected — status badge background + color mapping' },
+        { name: 'color/status/preparing',       figmaVar: null, hex: 'rgba(86,94,130,0.30)', status: 'codebase-only', codebaseName: 'preparingColor', usage: 'Preparing — status badge background + color mapping', bordered: true },
+      ]},
+      { label: 'Special', tokens: [
+        { name: 'color/special/badge',          figmaVar: null, hex: '#44b700', status: 'codebase-only', codebaseName: 'badgeColor',           usage: 'Online presence badge (user avatar)' },
+        { name: 'color/special/avatar',         figmaVar: null, hex: '#00796b', status: 'codebase-only', codebaseName: 'avatarBackgroundColor', usage: 'Avatar default background color' },
+      ]},
+    ];
+
+    function getAuditFixPlan() {
+      const mismatches   = [];
+      const codebaseOnly = [];
+      const figmaOnly    = [];
+      AUDIT_GROUPS.forEach(g => g.tokens.forEach(t => {
+        if (t.status === 'mismatch')      mismatches.push({ ...t, group: g.label });
+        if (t.status === 'codebase-only') codebaseOnly.push({ ...t, group: g.label });
+        if (t.status === 'figma-only')    figmaOnly.push({ ...t, group: g.label });
+      }));
+      return [
+        '/* ── MISMATCHES — rename or correct in codebase ─────────── */',
+        ...mismatches.map(t => `// [${t.group}] ${t.codebaseName} → rename to ${t.name}\n//   ${t.note || ''}`),
+        '',
+        '/* ── CODEBASE ONLY — add to Figma design system ─────────── */',
+        ...codebaseOnly.map(t => `// [${t.group}] Add to Figma: ${t.name} = ${t.hex}\n//   (Currently in code as: ${t.codebaseName})`),
+        '',
+        '/* ── FIGMA ONLY — implement in codebase ─────────────────── */',
+        ...figmaOnly.map(t => `// [${t.group}] Implement: ${t.figmaVar}: ${t.hex}`),
+      ].join('\n');
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       STORY PREVIEWS
+    ═══════════════════════════════════════════════════════════ */
+
+    function ColorPreview() {
+      return (
+        <div className="color-grid">
+          {COLOR_GROUPS.map(g => (
+            <div key={g.label}>
+              <div className="cg-label">{g.label}</div>
+              <div className="cg-swatches">
+                {g.tokens.map(t => (
+                  <div key={t.name} className="swatch">
+                    <div
+                      className={'swatch__color' + (t.bordered ? ' swatch__color--bordered' : '')}
+                      style={{ background: t.hex }}
+                    />
+                    <div className="swatch__name">{t.name}</div>
+                    <div className="swatch__hex">{t.hex}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    function SpacingPreview() {
+      return (
+        <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 40 }}>
+          <div>
+            <div className="cg-label" style={{ marginBottom: 14 }}>Spacing scale</div>
+            <div className="spacing-list">
+              {SPACING_TOKENS.map(({ name, value }) => (
+                <div key={name} className="spacing-row">
+                  <span className="spacing-row__name">{name}</span>
+                  <span className="spacing-row__val">{value}px</span>
+                  <div className="spacing-row__bar" style={{ width: value * 4 }} />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="cg-label" style={{ marginBottom: 14 }}>Border radius</div>
+            <div className="radius-list">
+              {RADIUS_TOKENS.map(({ name, value }) => (
+                <div key={name} className="radius-item">
+                  <div className="radius-item__box" style={{ borderRadius: value > 100 ? '50%' : value }} />
+                  <div className="radius-item__name">{name}</div>
+                  <div className="radius-item__val">{value > 100 ? '∞' : value + 'px'}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function ButtonPreview({ size, state }) {
+      const { paddingY, paddingX, fontSize } = BTN_SIZES[size];
+      const isDisabled = state === 'Disabled' || state === 'Loading';
+      const cls = [
+        'ds-btn ds-btn--primary',
+        state === 'Hovered' ? 'ds-btn--hovered' : '',
+        state === 'Focused' ? 'ds-btn--focused' : '',
+      ].filter(Boolean).join(' ');
+
+      return (
+        <div className="btn-preview">
+          <button
+            className={cls}
+            style={{ fontSize, padding: paddingY + 'px ' + paddingX + 'px' }}
+            disabled={isDisabled}
+          >
+            {state === 'Loading' && <span className="ds-spinner" />}
+            Button
+          </button>
+        </div>
+      );
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       PLACEHOLDER PREVIEWS
+    ═══════════════════════════════════════════════════════════ */
+
+    function PlaceholderPreview({ id }) {
+      if (id === 'typography') return (
+        <div className="placeholder-canvas">
+          <div>
+            <div className="ph-label">Type scale</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {[
+                { label: 'h1', w: 340, h: 44 },
+                { label: 'h2', w: 280, h: 36 },
+                { label: 'h3', w: 220, h: 30 },
+                { label: 'h4', w: 180, h: 26 },
+                { label: 'body1', w: 420, h: 20 },
+                { label: 'body2', w: 380, h: 18 },
+                { label: 'caption', w: 260, h: 16 },
+              ].map(({ label, w, h }) => (
+                <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(0,0,0,0.3)', width: 52 }}>{label}</span>
+                  <div className="ph-block" style={{ width: w, height: h }} />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="ph-label">Weights</div>
+            <div className="ph-row">
+              {['Regular · 400', 'Medium · 500', 'Semi Bold · 600', 'Bold · 700'].map(w => (
+                <div key={w} className="ph-badge">{w}</div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+
+      if (id === 'tabs') return (
+        <div className="placeholder-canvas">
+          <div>
+            <div className="ph-label">Tab bar states</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {['Default', 'Selected', 'Hover', 'Disabled'].map(state => (
+                <div key={state} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(0,0,0,0.3)', width: 64 }}>{state}</span>
+                  <div className="ph-block" style={{ width: 360, height: 40 }} />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="ph-label">Variants</div>
+            <div className="ph-row">
+              {['Standard', 'Scrollable', 'Fullwidth'].map(v => (
+                <div key={v} className="ph-block" style={{ width: 180, height: 40 }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+
+      if (id === 'tooltip') return (
+        <div className="placeholder-canvas">
+          <div>
+            <div className="ph-label">Placements</div>
+            <div className="ph-row">
+              {['Top', 'Bottom', 'Left', 'Right'].map(p => (
+                <div key={p} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                  <div className="ph-block" style={{ width: 100, height: 32 }} />
+                  <span style={{ fontSize: 11, color: 'rgba(0,0,0,0.3)' }}>{p}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="ph-label">Token overrides</div>
+            <div className="ph-row">
+              {['background', 'color', 'fontSize', 'borderRadius', 'padding'].map(t => (
+                <div key={t} className="ph-badge">{t}</div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+
+      if (id === 'datagrid') return (
+        <div className="placeholder-canvas">
+          <div>
+            <div className="ph-label">DataGrid Premium</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 0, border: '1.5px dashed #d0d4de', borderRadius: 8, overflow: 'hidden' }}>
+              <div className="ph-block" style={{ width: '100%', height: 48, borderRadius: 0, border: 'none', borderBottom: '1.5px dashed #d0d4de', background: '#f6f7f9' }} />
+              {[1,2,3,4].map(r => (
+                <div key={r} className="ph-block" style={{ width: '100%', height: 40, borderRadius: 0, border: 'none', borderBottom: r < 4 ? '1.5px dashed #d0d4de' : 'none' }} />
+              ))}
+            </div>
+          </div>
+          <div>
+            <div className="ph-label">Override areas</div>
+            <div className="ph-row">
+              {['columnHeader', 'row', 'cell', 'footerContainer', 'toolbarContainer'].map(t => (
+                <div key={t} className="ph-badge">{t}</div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+
+      return null;
+    }
+
+    function AuditPreview() {
+      const counts = { match: 0, 'figma-only': 0, 'codebase-only': 0, mismatch: 0 };
+      AUDIT_GROUPS.forEach(g => g.tokens.forEach(t => { counts[t.status] = (counts[t.status] || 0) + 1; }));
+      const BADGE_LABEL = {
+        'match':         '✓ Match',
+        'figma-only':    '◦ Figma only',
+        'codebase-only': '⚠ Codebase only',
+        'mismatch':      '✗ Mismatch',
+      };
+      return (
+        <div className="audit-wrap">
+          <div className="audit-summary">
+            <div className="audit-summary__stat">
+              <span className="audit-summary__num audit-summary__num--match">{counts.match}</span>
+              <span className="audit-summary__label">Match</span>
+            </div>
+            <div className="audit-summary__stat">
+              <span className="audit-summary__num audit-summary__num--figma">{counts['figma-only']}</span>
+              <span className="audit-summary__label">Figma only</span>
+            </div>
+            <div className="audit-summary__stat">
+              <span className="audit-summary__num audit-summary__num--codebase">{counts['codebase-only']}</span>
+              <span className="audit-summary__label">Codebase only</span>
+            </div>
+            <div className="audit-summary__stat">
+              <span className="audit-summary__num audit-summary__num--mismatch">{counts.mismatch}</span>
+              <span className="audit-summary__label">Mismatch</span>
+            </div>
+          </div>
+          {AUDIT_GROUPS.map(group => (
+            <div key={group.label}>
+              <div className="audit-group-label">{group.label}</div>
+              <table className="audit-table">
+                <thead>
+                  <tr>
+                    <th style={{width:28}}></th>
+                    <th>Design System Token</th>
+                    <th>Codebase Name</th>
+                    <th>Value</th>
+                    <th>CSS Variable</th>
+                    <th>Status</th>
+                    <th>Usage</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.tokens.map(t => (
+                    <tr key={t.name} className={'status-' + t.status}>
+                      <td>
+                        <div className="audit-swatch" style={{ background: t.hex, borderColor: t.bordered ? '#d0d4de' : 'rgba(0,0,0,0.1)' }} />
+                      </td>
+                      <td>
+                        <div className="audit-token-name">{t.name}</div>
+                        {t.note && <div className="audit-note">{t.note}</div>}
+                      </td>
+                      <td><span className="audit-codebase-name">{t.codebaseName || '—'}</span></td>
+                      <td><span className="audit-hex">{t.hex}</span></td>
+                      <td><span className="audit-var">{t.figmaVar || '—'}</span></td>
+                      <td><span className={'badge badge--' + t.status}>{BADGE_LABEL[t.status]}</span></td>
+                      <td style={{fontSize:12, color:'rgba(0,0,0,0.55)', maxWidth:180}}>{t.usage}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       PANEL TABS
+    ═══════════════════════════════════════════════════════════ */
+
+    function CopyButton({ text }) {
+      const [copied, setCopied] = useState(false);
+      const copy = () => {
+        navigator.clipboard.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1800);
+        });
+      };
+      return (
+        <button className={'copy-btn' + (copied ? ' copy-btn--copied' : '')} onClick={copy}>
+          {copied ? 'Copied!' : 'Copy'}
+        </button>
+      );
+    }
+
+    function CodeBlock({ lang, code }) {
+      return (
+        <div className="code-block">
+          <div className="code-header">
+            <span className="code-header__lang">{lang}</span>
+            <CopyButton text={code} />
+          </div>
+          <pre>{code}</pre>
+        </div>
+      );
+    }
+
+    function ControlsTab({ story, controls, setControls }) {
+      if (story !== 'buttons') {
+        return <p className="ctrl-empty">No interactive controls for this story.</p>;
+      }
+      return (
+        <div className="controls">
+          <div className="ctrl-group">
+            <div className="ctrl-label">Size</div>
+            <div className="ctrl-options">
+              {['Small', 'Medium', 'Large'].map(s => (
+                <button
+                  key={s}
+                  className={'ctrl-btn' + (controls.size === s ? ' ctrl-btn--active' : '')}
+                  onClick={() => setControls(c => ({ ...c, size: s }))}
+                >{s}</button>
+              ))}
+            </div>
+          </div>
+          <div className="ctrl-group">
+            <div className="ctrl-label">State</div>
+            <div className="ctrl-options">
+              {['Enabled', 'Hovered', 'Focused', 'Disabled', 'Loading'].map(s => (
+                <button
+                  key={s}
+                  className={'ctrl-btn' + (controls.state === s ? ' ctrl-btn--active' : '')}
+                  onClick={() => setControls(c => ({ ...c, state: s }))}
+                >{s}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function CodeTab({ story, controls }) {
+      const [lang, setLang] = useState('jsx');
+      if (story === 'audit') {
+        return <CodeBlock lang="Fix Plan" code={getAuditFixPlan()} />;
+      }
+      let jsx, scss;
+      if (story === 'buttons') {
+        jsx  = getButtonJsx(controls.size, controls.state);
+        scss = getButtonScss(controls.size, controls.state);
+      } else if (story === 'colors') {
+        jsx  = COLOR_JSX;
+        scss = COLOR_SCSS;
+      } else {
+        jsx  = SPACING_JSX;
+        scss = SPACING_SCSS;
+      }
+      const code = lang === 'jsx' ? jsx : scss;
+      const label = lang === 'jsx' ? 'JSX / MUI' : 'SCSS';
+      return (
+        <div className="code-wrap">
+          <div className="code-lang-tabs" style={{ marginBottom: 10 }}>
+            {['jsx', 'scss'].map(l => (
+              <button
+                key={l}
+                className={'code-lang-btn' + (lang === l ? ' code-lang-btn--active' : '')}
+                onClick={() => setLang(l)}
+              >{l === 'jsx' ? 'JSX / MUI' : 'SCSS'}</button>
+            ))}
+          </div>
+          <CodeBlock lang={label} code={code} />
+        </div>
+      );
+    }
+
+    function TokensTab({ story, controls }) {
+      if (story === 'audit') {
+        return <p className="ctrl-empty">See the audit table in the preview above. Use the Code tab for the fix plan.</p>;
+      }
+      let tokens;
+      if (story === 'buttons') {
+        tokens = getButtonTokens(controls.size, controls.state);
+      } else if (story === 'colors') {
+        tokens = COLOR_GROUPS.flatMap(g =>
+          g.tokens.map(t => ({
+            name: t.name, alias: t.alias, hex: t.hex,
+            cssVar: cssVar(t.name), usage: t.usage || g.label.toLowerCase(),
+          }))
+        );
+      } else {
+        tokens = [
+          ...SPACING_TOKENS.map(t => ({ name: t.name, alias: '—', hex: t.value + 'px', cssVar: cssVar(t.name), usage: 'padding / gap / margin' })),
+          ...RADIUS_TOKENS.map(t => ({ name: t.name, alias: '—', hex: t.value > 100 ? '9999px' : t.value + 'px', cssVar: cssVar(t.name), usage: 'border-radius' })),
+        ];
+      }
+
+      return (
+        <table className="tokens-table">
+          <thead>
+            <tr>
+              <th>Token</th>
+              <th>Primitive</th>
+              <th>Value</th>
+              <th>CSS Variable</th>
+              <th>Usage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tokens.map(t => (
+              <tr key={t.name}>
+                <td><span className="tok-name">{t.name}</span></td>
+                <td><span className="tok-alias">{t.alias}</span></td>
+                <td>
+                  {t.hex && !t.hex.startsWith('rgba') && t.hex !== '—' && t.hex !== '0px' && !t.hex.includes('px') && (
+                    <span className="tok-swatch" style={{ background: t.hex }} />
+                  )}
+                  <span className="tok-val">{t.hex}</span>
+                </td>
+                <td><span className="tok-cssvar">{t.cssVar}</span></td>
+                <td><span className="tok-usage">{t.usage}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       APP
+    ═══════════════════════════════════════════════════════════ */
+
+    const STORIES = [
+      { id: 'audit',      label: 'Color Audit',     category: 'Audit',       desc: 'Figma design system vs codebase — gaps, mismatches, and fix plan.' },
+      { id: 'colors',     label: 'Colors',          category: 'Foundations', desc: 'Semantic color tokens aliasing primitive values.' },
+      { id: 'spacing',    label: 'Spacing & Radius', category: 'Foundations', desc: 'Spatial scale and border radius tokens.' },
+      { id: 'typography', label: 'Typography',       category: 'Foundations', desc: 'Type scale, weights, and line heights.', placeholder: true },
+      { id: 'buttons',    label: 'Button',           category: 'Components',  desc: 'Primary contained variant — 3 sizes, 5 states.' },
+      { id: 'tabs',       label: 'Tabs',             category: 'Components',  desc: 'MUI Tabs with Omnia overrides.', placeholder: true },
+      { id: 'tooltip',    label: 'Tooltip',          category: 'Components',  desc: 'Custom tooltip styling.', placeholder: true },
+      { id: 'datagrid',   label: 'DataGrid',         category: 'Components',  desc: 'DataGrid Premium component overrides.', placeholder: true },
+    ];
+
+    function App() {
+      const [activeId, setActiveId]     = useState('audit');
+      const [activeTab, setActiveTab]   = useState('controls');
+      const [controls, setControls]     = useState({ size: 'Medium', state: 'Enabled' });
+
+      const story = STORIES.find(s => s.id === activeId);
+
+      const isPlaceholder = !!story.placeholder;
+
+      const previewContent = isPlaceholder
+        ? <PlaceholderPreview id={activeId} />
+        : activeId === 'audit'
+        ? <AuditPreview />
+        : activeId === 'colors'
+        ? <ColorPreview />
+        : activeId === 'spacing'
+        ? <SpacingPreview />
+        : <ButtonPreview {...controls} />;
+
+      const canvasClass = 'preview__canvas' + (activeId === 'buttons' ? '' : ' preview__canvas--start');
+
+      const categories = [...new Set(STORIES.map(s => s.category))];
+
+      return (
+        <div className="app">
+          <div className="topbar">
+            <span className="topbar__logo">ODS</span>
+            <span className="topbar__name">Omnia Design System</span>
+            <span className="topbar__badge">Theme Viewer · dev only</span>
+          </div>
+          <div className="layout">
+            <nav className="sidebar">
+              {categories.map(cat => (
+                <div key={cat}>
+                  <div className="sidebar__section">{cat}</div>
+                  {STORIES.filter(s => s.category === cat).map(s => (
+                    <div
+                      key={s.id}
+                      className={[
+                        'sidebar__item',
+                        activeId === s.id ? 'sidebar__item--active' : '',
+                        s.placeholder ? 'sidebar__item--placeholder' : '',
+                      ].filter(Boolean).join(' ')}
+                      onClick={() => { setActiveId(s.id); setActiveTab(s.id === 'audit' ? 'code' : s.placeholder ? 'code' : 'controls'); }}
+                    >
+                      <span className="sidebar__dot" />
+                      {s.label}
+                      {s.placeholder && <span className="sidebar__soon">Soon</span>}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </nav>
+
+            <div className="main">
+              <div className="preview">
+                <div className="preview__header">
+                  <span className="preview__title">{story.label}</span>
+                  {isPlaceholder && (
+                    <span style={{
+                      fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.06em',
+                      background: '#f0f2f5', color: 'rgba(0,0,0,0.4)', border: '1px solid #d0d4de',
+                      borderRadius: 4, padding: '2px 7px',
+                    }}>Coming soon</span>
+                  )}
+                  <span className="preview__desc">{story.desc}</span>
+                </div>
+                <div className={canvasClass}>
+                  {previewContent}
+                </div>
+              </div>
+
+              <div className="panel">
+                <div className="panel__tabs">
+                  {['controls', 'code', 'tokens'].map(t => (
+                    <button
+                      key={t}
+                      className={'panel__tab' + (activeTab === t ? ' panel__tab--active' : '')}
+                      onClick={() => setActiveTab(t)}
+                    >
+                      {t.charAt(0).toUpperCase() + t.slice(1)}
+                    </button>
+                  ))}
+                </div>
+                <div className="panel__content">
+                  {isPlaceholder
+                    ? <p className="ctrl-empty">This story is not built yet — the preview above shows what will be documented here.</p>
+                    : activeTab === 'controls'
+                    ? <ControlsTab story={activeId} controls={controls} setControls={setControls} />
+                    : activeTab === 'code'
+                    ? <CodeTab story={activeId} controls={controls} />
+                    : <TokensTab story={activeId} controls={controls} />
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
